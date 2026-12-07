@@ -7,6 +7,10 @@ load_dotenv()
 BOT_TOKEN = (os.getenv("BOT_TOKEN") or "").strip()
 BOT_NAME = (os.getenv("BOT_NAME") or "VPN").strip() or "VPN"
 
+# Запускать ли Telegram-бота (polling/webhook). Если 0 — работает только
+# веб-сервер со ссылками-подписками и Mini App, Telegram не трогаем.
+TELEGRAM_ENABLED = (os.getenv("TELEGRAM_ENABLED") or "1").strip().lower() not in ("0", "false", "no")
+
 PORT = int(os.getenv("PORT") or "8080")
 
 # Публичный домен для ссылок-подписок. На Railway его всегда отдаёт платформа
@@ -49,5 +53,6 @@ GEO_FILTER = (os.getenv("GEO_FILTER") or "1").strip().lower() not in ("0", "fals
 # TTL кэша рабочих конфигов, секунды.
 REFRESH_TTL = int(os.getenv("REFRESH_TTL") or "1200")
 
-if not BOT_TOKEN:
-    raise ValueError("BOT_TOKEN is required")
+# BOT_TOKEN не обязателен: если Telegram отключён (TELEGRAM_ENABLED=0),
+# бот не запускается, а для подписи ссылок используется SECRET (или BOT_TOKEN,
+# если он задан).

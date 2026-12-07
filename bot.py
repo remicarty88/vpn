@@ -11,18 +11,22 @@ from typing import Optional
 from urllib.parse import parse_qsl, quote
 
 from aiohttp import web
-from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, InputFile, WebAppInfo
-from telegram.constants import ParseMode
-from telegram.ext import (
-    Application,
-    CallbackQueryHandler,
-    CommandHandler,
-    ContextTypes,
-)
 
 import config
 import verifier
 from collector import Collector
+
+# Telegram-импорты ленивые: бот может работать и без него (только веб-сервер
+# со ссылками-подписками), если задано TELEGRAM_ENABLED=0.
+if config.TELEGRAM_ENABLED and config.BOT_TOKEN:
+    from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, InputFile, WebAppInfo
+    from telegram.constants import ParseMode
+    from telegram.ext import (
+        Application,
+        CallbackQueryHandler,
+        CommandHandler,
+        ContextTypes,
+    )
 
 logging.basicConfig(
     level=logging.INFO,
@@ -108,13 +112,22 @@ def _keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(rows)
 
 
-async def send_configs(message) -> None:
-    if collector.count == 0:
-        await message.reply_text("Сканирую серверы впервые (~30 сек), сейчас пришлю…")
+async def _ensure_fresh(message=None) -> None:
+    """Ленивый скан: обновляем список, только если он пуст или устарел.
+
+    Без фонового цикла контейнер может спать между запросами и не жрать CPU/RAM.
+    """
+    if collector.count == 0 or collector.age >= config.REFRESH_TTL:
+        if message is not None:
+            await message.reply_text("Сканирую серверы (~30 сек), сейчас пришлю…")
         try:
             await collector.refresh()
         except Exception:
             log.exception("refresh failed")
+
+
+async def send_configs(message) -> None:
+    await _ensure_fresh(message)
     uris = collector.uris(config.TOP_N)
     if not uris:
         await message.reply_text("Сейчас нет доступных серверов. Попробуй позже.")
@@ -203,6 +216,11 @@ async def _read_init_data(request: web.Request) -> Optional[int]:
 
 async def api_state(request: web.Request) -> web.Response:
     uid = await _read_init_data(request)
+    if collector.count == 0 or collector.age >= config.REFRESH_TTL:
+        try:
+            await collector.refresh()
+        except Exception:
+            log.exception("refresh failed")
     log.info("api_state uid=%s count=%s", uid, collector.count)
     return web.json_response(
         {
@@ -327,11 +345,7 @@ async def go_page(request: web.Request) -> web.Response:
 
 
 async def main() -> None:
-    app = Application.builder().token(config.BOT_TOKEN).build()
-    app.add_handler(CommandHandler("start", start_cmd))
-    app.add_handler(CommandHandler(["get", "vpn"], get_cmd))
-    app.add_handler(CommandHandler("refresh", refresh_cmd))
-    app.add_handler(CallbackQueryHandler(on_callback))
+    run_bot = config.TELEGRAM_ENABLED and bool(config.BOT_TOKEN)
 
     web_app = web.Application()
     web_app.router.add_get("/", health)
@@ -340,23 +354,59 @@ async def main() -> None:
     web_app.router.add_post("/api/state", api_state)
     web_app.router.add_post("/api/refresh", api_refresh)
     web_app.router.add_get("/sub/{uid}/{token}", sub)
+
+    app = None
+    if run_bot:
+        app = Application.builder().token(config.BOT_TOKEN).build()
+        app.add_handler(CommandHandler("start", start_cmd))
+        app.add_handler(CommandHandler(["get", "vpn"], get_cmd))
+        app.add_handler(CommandHandler("refresh", refresh_cmd))
+        app.add_handler(CallbackQueryHandler(on_callback))
+
+        # Если есть публичный URL — webhook (Telegram шлёт нам обновления,
+        # это ingress, контейнер может спать). Иначе — polling.
+        use_webhook = bool(config.PUBLIC_URL)
+        if use_webhook:
+            async def webhook_handler(request: web.Request) -> web.Response:
+                try:
+                    data = await request.json()
+                except Exception:
+                    return web.Response(status=400)
+                from telegram import Update
+                update = Update.de_json(data, app.bot)
+                if update is not None:
+                    await app.update_queue.put(update)
+                return web.Response(text="ok")
+
+            web_app.router.add_post("/webhook", webhook_handler)
+
     runner = web.AppRunner(web_app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", config.PORT).start()
     log.info("web server on :%s", config.PORT)
 
-    await app.initialize()
-    await app.bot.set_my_commands(
-        [
-            BotCommand("start", "Начать"),
-            BotCommand("get", "Получить конфиг"),
-        ]
-    )
-    await app.start()
-    await app.updater.start_polling()
-    log.info("bot started")
+    if run_bot:
+        await app.initialize()
+        await app.bot.set_my_commands(
+            [
+                BotCommand("start", "Начать"),
+                BotCommand("get", "Получить конфиг"),
+            ]
+        )
+        await app.start()
 
-    refresh_task = asyncio.create_task(collector.run_forever())
+        if use_webhook:
+            webhook_url = config.PUBLIC_URL.rstrip("/") + "/webhook"
+            await app.bot.set_webhook(url=webhook_url)
+            log.info("bot started (webhook: %s)", webhook_url)
+        else:
+            await app.updater.start_polling()
+            log.info("bot started (polling)")
+    else:
+        log.info("telegram bot disabled (TELEGRAM_ENABLED=0 or no BOT_TOKEN)")
+
+    # Фонового цикла сканирования НЕТ: список обновляется лениво по запросу
+    # (см. _ensure_fresh), чтобы контейнер мог спать и не жрать CPU/RAM.
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -367,10 +417,16 @@ async def main() -> None:
             pass
     await stop.wait()
 
-    refresh_task.cancel()
-    await app.updater.stop()
-    await app.stop()
-    await app.shutdown()
+    if run_bot:
+        if use_webhook:
+            try:
+                await app.bot.delete_webhook()
+            except Exception:
+                pass
+        else:
+            await app.updater.stop()
+        await app.stop()
+        await app.shutdown()
     await runner.cleanup()
 
 
