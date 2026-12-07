@@ -348,7 +348,11 @@ async def main() -> None:
     run_bot = config.TELEGRAM_ENABLED and bool(config.BOT_TOKEN)
 
     web_app = web.Application()
-    web_app.router.add_get("/", health)
+    # Корень отдаёт само приложение (Mini App), а не текстовый healthcheck —
+    # чтобы по прямому адресу домена сразу открывался интерфейс. Health переехал
+    # на /health (им пользуется healthcheck Railway).
+    web_app.router.add_get("/", app_page)
+    web_app.router.add_get("/health", health)
     web_app.router.add_get("/app", app_page)
     web_app.router.add_get("/go", go_page)
     web_app.router.add_post("/api/state", api_state)
