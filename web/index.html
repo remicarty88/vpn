@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#05060b">
+<title>VPN</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#05060b;
+    --card:rgba(255,255,255,.055);
+    --card2:rgba(255,255,255,.028);
+    --stroke:rgba(255,255,255,.10);
+    --stroke2:rgba(255,255,255,.17);
+    --txt:#eef1f7;
+    --muted:#8b93a7;
+    --accent:#5b8cff;
+    --accent2:#9a5cff;
+    --accent3:#2fd7c0;
+    --ok:#3ddc97;
+    --warn:#ffc454;
+    --danger:#ff6b6b;
+    --r-xl:30px;
+    --r-lg:24px;
+    --r-md:18px;
+    --shadow:0 26px 70px rgba(0,0,0,.55);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+    min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility}
+  body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(120% 80% at 50% -10%,rgba(91,140,255,.12),transparent 60%),
+      radial-gradient(90% 60% at 100% 100%,rgba(154,92,255,.09),transparent 60%),
+      linear-gradient(180deg,#05060b,#05060b)}
+  .aurora{position:fixed;inset:-25% -25% auto -25%;height:82vh;z-index:0;pointer-events:none;filter:blur(85px);opacity:.55}
+  .aurora i{position:absolute;display:block;border-radius:50%;animation:float 17s ease-in-out infinite}
+  .a1{width:64vw;height:64vw;left:-14vw;top:-14vw;background:radial-gradient(circle,#5b8cff,transparent 65%)}
+  .a2{width:56vw;height:56vw;right:-18vw;top:6vh;background:radial-gradient(circle,#9a5cff,transparent 65%);animation-delay:-6s}
+  .a3{width:52vw;height:52vw;left:14vw;top:26vh;background:radial-gradient(circle,#2fd7c0,transparent 68%);opacity:.7;animation-delay:-11s}
+  @keyframes float{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(0,24px,0) scale(1.08)}}
+
+  .wrap{position:relative;z-index:1;padding:18px 16px calc(120px + env(safe-area-inset-bottom));
+    max-width:520px;margin:0 auto}
+
+  /* ---------- top bar ---------- */
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:11px;min-width:0}
+  .logo{width:40px;height:40px;border-radius:14px;flex:0 0 auto;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    box-shadow:0 12px 30px rgba(91,140,255,.45);position:relative}
+  .logo::after{content:"";position:absolute;inset:0;border-radius:inherit;
+    background:linear-gradient(160deg,rgba(255,255,255,.35),transparent 45%)}
+  .logo svg{width:21px;height:21px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;position:relative}
+  .brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+  .brand-txt b{font-size:16.5px;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand-txt small{font-size:11.5px;color:var(--muted);letter-spacing:.3px}
+  .pill{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);
+    background:var(--card2);border:1px solid var(--stroke);border-radius:999px;padding:7px 12px;white-space:nowrap;
+    backdrop-filter:blur(12px)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);flex:0 0 auto}
+  .dot.on{animation:pulse 2s ease-in-out infinite}
+  .dot.off{background:var(--danger);box-shadow:0 0 10px var(--danger)}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.82)}}
+
+  /* ---------- hero ---------- */
+  .hero{position:relative;background:var(--card);border:1px solid var(--stroke);border-radius:var(--r-xl);
+    padding:20px 20px 22px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);text-align:center;
+    box-shadow:var(--shadow);overflow:hidden;
+    background-image:radial-gradient(120% 70% at 50% -20%,rgba(91,140,255,.17),transparent 62%)}
+  .hero::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+    background:linear-gradient(140deg,rgba(255,255,255,.28),transparent 40%,transparent 60%,rgba(154,92,255,.28));
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;opacity:.8}
+  .hero::after{content:"";position:absolute;top:-40%;left:50%;width:120%;height:80%;transform:translateX(-50%);
+    background:radial-gradient(closest-side,rgba(91,140,255,.18),transparent);pointer-events:none}
+
+  .hero-badge{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;font-weight:600;letter-spacing:1.1px;
+    text-transform:uppercase;color:#b9c6ff;background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.28);
+    border-radius:999px;padding:6px 13px;margin-bottom:18px;position:relative}
+  .hero-badge .hb-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 9px var(--accent);animation:pulse 2s ease-in-out infinite}
+
+  .ring{position:relative;margin:0 auto 17px;width:196px;height:196px;border-radius:50%;display:grid;place-items:center;
+    padding:5px;background:conic-gradient(from 180deg,var(--accent),var(--accent3),var(--accent2),var(--accent));
+    box-shadow:0 0 65px rgba(120,120,255,.38);transition:box-shadow .4s}
+  .ring::before{content:"";position:absolute;inset:-34px;border-radius:50%;pointer-events:none;opacity:0;
+    background:radial-gradient(circle,rgba(91,140,255,.45),transparent 68%);filter:blur(6px);transition:opacity .5s}
+  .ring::after{content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none;
+    background:conic-gradient(from 180deg,rgba(91,140,255,0),rgba(255,255,255,.75),rgba(91,140,255,0));
+    filter:blur(3px);opacity:0;transition:opacity .3s}
+  .ring.on{box-shadow:0 0 80px rgba(120,120,255,.55)}
+  .ring.on::before{opacity:1;animation:aura 3.4s ease-in-out infinite}
+  .ring.on::after{opacity:.85;animation:spin 6s linear infinite}
+  .ring.off{background:conic-gradient(from 180deg,#252a3c,#3a4058,#252a3c);box-shadow:none}
+  @keyframes aura{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.14);opacity:.95}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .ring-orbit{position:absolute;inset:-16px;pointer-events:none;animation:spin 10s linear infinite}
+  .ring-orbit i{position:absolute;width:8px;height:8px;border-radius:50%;background:#e2ecff;
+    box-shadow:0 0 13px 2px rgba(91,140,255,.9)}
+  .ring-orbit i.ro1{left:50%;top:-4px;margin-left:-4px}
+  .ring-orbit i.ro2{left:-4px;top:50%;margin-top:-4px}
+
+  .btn-connect{width:186px;height:186px;border-radius:50%;border:0;cursor:pointer;position:relative;
+    background:radial-gradient(circle at 50% 26%,#222c4e,#080b14 74%);color:var(--txt);
+    font-size:16px;font-weight:600;display:grid;place-items:center;gap:6px;
+    transition:transform .16s ease,box-shadow .3s}
+  .btn-connect::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+    background:linear-gradient(160deg,rgba(255,255,255,.15),transparent 46%)}
+  .ring.on .btn-connect{box-shadow:inset 0 0 48px rgba(91,140,255,.42),0 0 36px rgba(91,140,255,.3)}
+  .btn-connect:active{transform:scale(.955)}
+  .btn-connect .ic{width:48px;height:48px;opacity:.97;position:relative;transition:filter .4s}
+  .ring.on .btn-connect .ic{filter:drop-shadow(0 0 10px rgba(91,140,255,.9))}
+  .btn-connect>span{position:relative}
+  .btn-connect small{font-size:11.5px;color:var(--muted);font-weight:500;letter-spacing:.2px;position:relative}
+
+  .hint{color:var(--muted);font-size:13.5px;line-height:1.55;min-height:42px;padding:0 10px;
+    display:flex;align-items:center;justify-content:center}
+
+  /* ---------- stats ---------- */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}
+  .stat{position:relative;background:var(--card);border:1px solid var(--stroke);border-radius:var(--r-md);
+    padding:14px 8px 13px;text-align:center;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:hidden}
+  .stat::after{content:"";position:absolute;top:0;left:22%;right:22%;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}
+  .si{display:grid;place-items:center;width:30px;height:30px;margin:0 auto 8px;border-radius:10px;
+    background:linear-gradient(160deg,rgba(91,140,255,.22),rgba(154,92,255,.12));border:1px solid rgba(91,140,255,.25)}
+  .si svg{width:15px;height:15px;stroke:#a9bcff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .stat b{display:block;font-size:20px;font-weight:700;letter-spacing:.3px;font-variant-numeric:tabular-nums;
+    background:linear-gradient(135deg,#fff,#b9c6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .stat .sl{display:block;font-size:10px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-top:3px}
+
+  /* ---------- sections ---------- */
+  .section{margin-top:22px}
+  .sec-title{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:1.3px;margin:0 4px 11px}
+  .sec-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--stroke),transparent)}
+  .sec-title .cnt{margin-left:auto;color:#aeb6c9;letter-spacing:.4px;text-transform:none;font-size:11.5px}
+  .card{background:var(--card);border:1px solid var(--stroke);border-radius:var(--r-md);padding:15px;
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  .linkbox{display:flex;align-items:center;gap:10px}
+  .linktxt{flex:1;min-width:0;font-size:12.5px;color:#aab2c7;background:rgba(0,0,0,.35);
+    border:1px solid var(--stroke);border-radius:12px;padding:13px;word-break:break-all;
+    max-height:76px;overflow:auto;line-height:1.5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .card .note{color:var(--muted);font-size:12.5px;line-height:1.55;margin:12px 2px 0}
+  .card .note b{color:#c3cad9;font-weight:600}
+
+  /* ---------- filters ---------- */
+  .filters{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+  .filters::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border:1px solid var(--stroke);background:var(--card2);color:var(--muted);
+    font-size:12.5px;font-weight:600;padding:8px 14px;border-radius:999px;cursor:pointer;
+    transition:.2s;white-space:nowrap}
+  .chip:active{transform:scale(.95)}
+  .chip.active{color:#fff;border-color:transparent;background:linear-gradient(135deg,var(--accent),var(--accent2));
+    box-shadow:0 8px 22px rgba(91,140,255,.4)}
+
+  /* ---------- server list ---------- */
+  .list{position:relative;display:flex;flex-direction:column;gap:10px}
+  .item{display:flex;align-items:center;gap:13px;padding:14px 15px;
+    background:var(--card);border:1px solid var(--stroke);border-radius:var(--r-md);
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transition:transform .15s,border-color .2s}
+  .item:active{transform:scale(.985);border-color:var(--stroke2)}
+  .rank{width:24px;flex:0 0 auto;text-align:center;font-size:12px;font-weight:700;color:var(--muted);
+    font-variant-numeric:tabular-nums}
+  .item:first-child .rank{color:#ffd66e}
+  .flag{width:40px;height:40px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center;font-size:19px;
+    background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.04));border:1px solid var(--stroke)}
+  .meta{flex:1;min-width:0}
+  .name{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .region{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:4px}
+  .proto{font-size:10px;font-weight:700;letter-spacing:.6px;padding:2px 7px;border-radius:6px;
+    background:rgba(91,140,255,.16);color:#9db8ff}
+  .bar{flex:0 0 46px;height:5px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--ok),#7fe9c0);width:0;
+    transition:width .6s cubic-bezier(.2,.8,.2,1)}
+  .bar.mid i{background:linear-gradient(90deg,var(--warn),#ffd98a)}
+  .bar.slow i{background:linear-gradient(90deg,var(--danger),#ff9d9d)}
+  .speed{flex:0 0 auto;font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;white-space:nowrap;
+    background:rgba(61,220,151,.13);color:var(--ok);font-variant-numeric:tabular-nums}
+  .speed.mid{background:rgba(255,196,84,.14);color:var(--warn)}
+  .speed.slow{background:rgba(255,107,107,.14);color:var(--danger)}
+
+  /* ---------- bottom bar ---------- */
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:8;padding:12px 16px calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,rgba(5,6,11,0),rgba(5,6,11,.86) 32%,rgba(5,6,11,.97));
+    display:flex;gap:10px;max-width:520px;margin:0 auto;
+    transform:translateY(140%);transition:transform .4s cubic-bezier(.2,.9,.3,1.05)}
+  .dock.show{transform:translateY(0)}
+  .btn{position:relative;flex:1;border:1px solid var(--stroke);background:var(--card2);color:var(--txt);
+    border-radius:16px;padding:16px 14px;font-size:14.5px;font-weight:600;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:9px;transition:transform .14s,border-color .2s,background .2s;
+    backdrop-filter:blur(14px)}
+  .btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .btn:active{transform:scale(.975)}
+  .btn.primary{border:0;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));
+    background-size:180% 180%;box-shadow:0 14px 34px rgba(91,140,255,.45);animation:shine 6s ease infinite}
+  @keyframes shine{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+  .btn.ghost{background:rgba(255,255,255,.04);flex:0 0 auto;width:56px;padding:16px 0}
+  .btn.ghost:hover{border-color:var(--stroke2)}
+
+  /* ---------- toast ---------- */
+  .toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,160%);z-index:9;
+    background:rgba(18,22,34,.96);border:1px solid var(--stroke2);color:var(--txt);padding:13px 18px;
+    border-radius:14px;font-size:13.5px;transition:transform .32s cubic-bezier(.2,.9,.3,1.2);
+    backdrop-filter:blur(12px);max-width:88vw;text-align:center;box-shadow:var(--shadow)}
+  .toast.show{transform:translate(-50%,0)}
+
+  /* ---------- skeleton ---------- */
+  .sk{height:68px;border-radius:16px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.10),rgba(255,255,255,.04));
+    background-size:200% 100%;animation:sh 1.2s infinite}
+  @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .fade{animation:fade .4s ease both}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ---------- film grain (премиальная «плёнка») ---------- */
+  .grain{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:.045;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  /* ---------- premium polish ---------- */
+  .card,.stat,.item{box-shadow:0 16px 44px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.055)}
+  .hero{box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.06)}
+  .sec-title{padding-left:1px}
+
+  /* ---------- splash / preloader ---------- */
+  .splash{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;overflow:hidden;
+    background:radial-gradient(120% 90% at 50% 18%,#0b1024 0%,#05060b 68%);
+    transition:opacity .65s ease,visibility .65s ease}
+  .splash.hide{opacity:0;visibility:hidden}
+  .splash-grid{position:absolute;inset:0;opacity:.13;
+    background-image:linear-gradient(rgba(255,255,255,.55) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.55) 1px,transparent 1px);
+    background-size:46px 46px;
+    -webkit-mask:radial-gradient(58% 46% at 50% 44%,#000,transparent 76%);
+    mask:radial-gradient(58% 46% at 50% 44%,#000,transparent 76%);
+    animation:gridpan 7s linear infinite}
+  @keyframes gridpan{to{background-position:46px 46px}}
+  .sparks{position:absolute;inset:0;pointer-events:none}
+  .sparks i{position:absolute;width:3px;height:3px;border-radius:50%;background:#d6e2ff;
+    box-shadow:0 0 9px #7fa8ff;opacity:0;animation:tw 3.2s ease-in-out infinite}
+  .sparks i:nth-child(1){left:18%;top:26%;animation-delay:.2s}
+  .sparks i:nth-child(2){left:79%;top:21%;animation-delay:.95s}
+  .sparks i:nth-child(3){left:67%;top:73%;animation-delay:1.6s}
+  .sparks i:nth-child(4){left:25%;top:77%;animation-delay:2.2s}
+  .sparks i:nth-child(5){left:50%;top:11%;animation-delay:1.25s}
+  .sparks i:nth-child(6){left:12%;top:55%;animation-delay:2.7s}
+  @keyframes tw{0%,100%{opacity:0;transform:scale(.5)}50%{opacity:.95;transform:scale(1.15)}}
+
+  .splash-inner{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:26px;text-align:center}
+  .stage{position:relative;width:172px;height:172px;display:grid;place-items:center}
+  .ping{position:absolute;inset:18px;border-radius:50%;border:1px solid rgba(91,140,255,.55);animation:ping 2.6s ease-out infinite}
+  @keyframes ping{0%{transform:scale(.7);opacity:.75}70%,100%{transform:scale(1.4);opacity:0}}
+  .orbit{position:absolute;inset:0;animation:spin 8s linear infinite}
+  .orbit i{position:absolute;width:7px;height:7px;border-radius:50%;background:#e2ecff;
+    box-shadow:0 0 12px 2px rgba(91,140,255,.9)}
+  .o1{left:50%;top:-3.5px;margin-left:-3.5px}
+  .o2{left:-3.5px;top:50%;margin-top:-3.5px}
+  .o3{left:50%;bottom:-3.5px;margin-left:-3.5px}
+
+  .splash-logo{position:relative;width:98px;height:98px;border-radius:32px;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    box-shadow:0 26px 64px rgba(91,140,255,.55),inset 0 1px 0 rgba(255,255,255,.42);
+    animation:logoIn .9s cubic-bezier(.2,.9,.3,1.1) both}
+  .splash-logo::before{content:"";position:absolute;inset:-15px;z-index:-1;border-radius:42px;
+    background:conic-gradient(from 0deg,rgba(91,140,255,0),rgba(91,140,255,.6),rgba(47,215,192,.6),rgba(154,92,255,.6),rgba(91,140,255,0));
+    filter:blur(13px);animation:spin 6s linear infinite}
+  .splash-logo svg{width:50px;height:50px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+    filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
+  .splash-logo svg path{stroke-dasharray:100;stroke-dashoffset:100;animation:draw .85s ease forwards}
+  .splash-logo svg path:last-child{animation-delay:.75s;animation-duration:.45s}
+  @keyframes draw{to{stroke-dashoffset:0}}
+
+  .splash-name{margin-top:26px;font-size:32px;font-weight:800;letter-spacing:.8px;
+    background:linear-gradient(100deg,#fff 18%,#a9bcff 40%,#fff 55%,#8fb0ff 78%,#fff 100%);
+    background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:shimmer 3.4s linear infinite}
+  @keyframes shimmer{to{background-position:220% 0}}
+  .splash-sub{margin-top:9px;font-size:14px;color:var(--muted);letter-spacing:.3px}
+  .splash-sub b{color:#cfd8ff;font-weight:600}
+  .splash-bar{margin-top:30px;width:186px;height:3px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+  .splash-bar i{display:block;height:100%;width:0;border-radius:3px;
+    background:linear-gradient(90deg,var(--accent),var(--accent3),var(--accent2));
+    animation:loadbar 1.6s cubic-bezier(.3,.8,.2,1) forwards}
+  @keyframes loadbar{0%{width:0}55%{width:62%}100%{width:100%}}
+  .splash-pct{margin-top:12px;font-size:11.5px;color:var(--muted);letter-spacing:1.4px;font-variant-numeric:tabular-nums}
+  @keyframes logoIn{from{opacity:0;transform:translateY(16px) scale(.88)}to{opacity:1;transform:none}}
+
+  /* ---------- панель сканирования серверов ---------- */
+  .scan{display:flex;flex-direction:column;align-items:center;gap:15px;padding:28px 20px 24px;margin-bottom:12px;
+    background:var(--card);border:1px solid var(--stroke);border-radius:var(--r-lg);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    box-shadow:0 16px 44px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.055);animation:fade .5s ease both}
+  .radar{position:relative;width:122px;height:122px;border-radius:50%;
+    background:radial-gradient(circle,rgba(91,140,255,.14),rgba(91,140,255,.03) 62%,transparent 72%);
+    border:1px solid rgba(91,140,255,.3)}
+  .radar::before,.radar::after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(91,140,255,.2)}
+  .radar::before{inset:19%}
+  .radar::after{inset:38%}
+  .radar .sweep{position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(from 0deg,rgba(91,140,255,.6),rgba(91,140,255,.06) 26%,transparent 58%);
+    -webkit-mask:radial-gradient(circle,#000 69%,transparent 71%);
+    mask:radial-gradient(circle,#000 69%,transparent 71%);
+    animation:spin 1.9s linear infinite}
+  .radar .blip{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--accent3);
+    box-shadow:0 0 11px var(--accent3);opacity:0;animation:blip 2.6s ease-in-out infinite}
+  .b1{top:27%;left:61%}
+  .b2{top:63%;left:33%;animation-delay:1.1s}
+  .b3{top:44%;left:71%;animation-delay:1.7s}
+  .b4{top:74%;left:57%;animation-delay:.6s}
+  @keyframes blip{0%,100%{opacity:0;transform:scale(.5)}45%{opacity:1;transform:scale(1)}}
+  .scan-meta{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .scan-meta b{font-size:15.5px;font-weight:700;letter-spacing:.3px}
+  .scan-meta span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .scan-bar{width:100%;height:5px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+  .scan-bar i{display:block;height:100%;width:0;border-radius:4px;background-size:210% 100%;
+    background-image:linear-gradient(90deg,var(--accent),var(--accent3),var(--accent2),var(--accent));
+    transition:width .5s ease;animation:shine 2.4s linear infinite}
+  .scan-sub{font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
+  .scan-sub b{color:#c3cad9;font-variant-numeric:tabular-nums}
+  .list.scanning{overflow:hidden}
+  .list.scanning::after{content:"";position:absolute;left:0;right:0;height:46%;pointer-events:none;
+    background:linear-gradient(180deg,rgba(91,140,255,0),rgba(91,140,255,.16),rgba(91,140,255,0));
+    animation:beam 2.6s cubic-bezier(.45,0,.55,1) infinite}
+  @keyframes beam{0%{top:-46%}100%{top:100%}}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="splash" id="splash">
+  <div class="splash-grid"></div>
+  <div class="sparks"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="splash-inner">
+    <div class="stage">
+      <div class="ping"></div>
+      <div class="orbit"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
+      <div class="splash-logo">
+        <svg viewBox="0 0 24 24">
+          <path pathLength="100" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path pathLength="100" d="M9 12l2 2 4-4"/>
+        </svg>
+      </div>
+    </div>
+    <div class="splash-name">VPN</div>
+    <div class="splash-sub">специально <b>для Богдана</b></div>
+    <div class="splash-bar"><i></i></div>
+    <div class="splash-pct"><span id="splashPct">0</span>%</div>
+  </div>
+</div>
+<div class="grain"></div>
+<div class="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <div class="brand-txt"><b id="brandName">VPN</b><small>специально для Богдана</small></div>
+    </div>
+    <div class="pill"><span class="dot off" id="dot"></span><span id="statusText">проверка…</span></div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-badge"><span class="hb-dot"></span><span id="heroState">ищу сервера</span></div>
+    <div class="ring off" id="ring">
+      <div class="ring-orbit"><i class="ro1"></i><i class="ro2"></i></div>
+      <button class="btn-connect" id="connectBtn">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>
+        </svg>
+        <span id="connectText">Подключить</span>
+        <small id="connectSub">в один тап</small>
+      </button>
+    </div>
+    <div class="hint" id="hint">Готовлю сервера…</div>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="si"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.8 2.6 15.2 0 18"/><path d="M12 3c-2.6 2.8-2.6 15.2 0 18"/></svg></span>
+        <b id="statCount">—</b><span class="sl">серверов</span>
+      </div>
+      <div class="stat">
+        <span class="si"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
+        <b id="statPing">—</b><span class="sl">ср. задержка</span>
+      </div>
+      <div class="stat">
+        <span class="si"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        <b id="statAge">—</b><span class="sl">обновлено</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <p class="sec-title">Ссылка-подписка</p>
+    <div class="card">
+      <div class="linkbox">
+        <div class="linktxt" id="subLink">Готовлю…</div>
+        <button class="btn ghost" id="copyBtn" style="width:52px" aria-label="Копировать">
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+      </div>
+      <p class="note" id="subNote">Нажми «Открыть в Hiddify» — профиль добавится сам. Ссылка продублируется в буфер обмена.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <p class="sec-title">Сервера <span class="cnt" id="listCnt"></span></p>
+    <div class="filters" id="filters"></div>
+    <div class="scan" id="scan" style="display:none">
+      <div class="radar">
+        <span class="sweep"></span>
+        <span class="blip b1"></span><span class="blip b2"></span><span class="blip b3"></span><span class="blip b4"></span>
+      </div>
+      <div class="scan-meta">
+        <b>Сканирую сервера</b>
+        <span id="scanPct">0%</span>
+      </div>
+      <div class="scan-bar"><i id="scanBar"></i></div>
+      <div class="scan-sub">прошло <b id="scanTime">0 с</b> · проверяю пинг и доступность по всему миру</div>
+    </div>
+    <div class="list" id="list"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  </section>
+</div>
+
+<div class="dock" id="dock">
+  <button class="btn ghost" id="dockCopy" aria-label="Копировать">
+    <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
+  </button>
+  <button class="btn primary" id="importBtn">
+    <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+    Открыть в Hiddify
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg){ tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#05060b'); tg.setBackgroundColor && tg.setBackgroundColor('#05060b'); }
+const initData = tg ? (tg.initData || '') : '';
+const $ = (id)=>document.getElementById(id);
+let state = null;
+let filter = 'ALL';
+
+// ---------- премиальный звук импорта (синтез через Web Audio, без файлов) ----------
+let _actx = null;
+function _tone(f, t0, dur, type, gain){
+  const o = _actx.createOscillator(), g = _actx.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(f, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain || 0.16, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(_actx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function playImportSound(){
+  try{
+    _actx = _actx || new (window.AudioContext || window.webkitAudioContext)();
+    if(_actx.state === 'suspended') _actx.resume();
+    const t = _actx.currentTime + 0.02;
+    _tone(659.25, t, 0.20, 'sine', 0.16);        // E5
+    _tone(987.77, t + 0.085, 0.24, 'sine', 0.14); // B5
+    _tone(1318.51, t + 0.17, 0.42, 'triangle', 0.10); // E6
+  }catch(e){}
+}
+
+// ---------- прелоадер ----------
+const _splashStart = Date.now();
+let _splashDone = false, _pctTimer = null;
+
+function startSplashPct(){
+  const el = $('splashPct'); if(!el) return;
+  const dur = 1500, t0 = Date.now();
+  _pctTimer = setInterval(()=>{
+    const p = Math.min(1, (Date.now() - t0) / dur);
+    el.textContent = Math.round(92 * (1 - Math.pow(1 - p, 3)));  // 0 → 92, ease-out
+    if(p >= 1) clearInterval(_pctTimer);
+  }, 40);
+}
+
+function hideSplash(){
+  if(_splashDone) return; _splashDone = true;
+  const sp = $('splash'); if(!sp) return;
+  const wait = Math.max(0, 1500 - (Date.now() - _splashStart));  // минимум 1.5 с
+  setTimeout(()=>{
+    clearInterval(_pctTimer);
+    const el = $('splashPct'); if(el) el.textContent = 100;
+    setTimeout(()=>{
+      sp.classList.add('hide');
+      setTimeout(()=>{ sp.style.display = 'none'; }, 700);
+    }, 200);
+  }, wait);
+}
+startSplashPct();
+setTimeout(hideSplash, 5000); // страховка, если данные не придут
+
+function haptic(style){
+  try{ const h = tg && tg.HapticFeedback; if(h) h.impactOccurred(style||'light'); }catch(e){}
+}
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+// Задержка -> {label, класс, ширина бара}
+function speedInfo(ms){
+  if(ms==null) return null;
+  if(ms<120) return {label:'молниеносно', cls:'', w:96};
+  if(ms<260) return {label:'быстро', cls:'', w:80};
+  if(ms<500) return {label:'норма', cls:'mid', w:52};
+  return {label:'высокий пинг', cls:'slow', w:28};
+}
+
+const FLAGS={RU:'🇷🇺',DE:'🇩🇪',NL:'🇳🇱',US:'🇺🇸',FR:'🇫🇷',GB:'🇬🇧',JP:'🇯🇵',SG:'🇸🇬',TR:'🇹🇷',FI:'🇫🇮',SE:'🇸🇪',PL:'🇵🇱',UA:'🇺🇦',CA:'🇨🇦',KR:'🇰🇷',HK:'🇭🇰',IT:'🇮🇹',ES:'🇪🇸',CH:'🇨🇭',AT:'🇦🇹',IN:'🇮🇳',AE:'🇦🇪',BR:'🇧🇷',LV:'🇱🇻',LT:'🇱🇹',EE:'🇪🇪',KZ:'🇰🇿',AM:'🇦🇲',GE:'🇬🇪',RO:'🇷🇴',CZ:'🇨🇿',BG:'🇧🇬',MD:'🇲🇩'};
+function flagEmoji(cc){
+  if(!cc || cc.length!==2) return '';
+  try{ return String.fromCodePoint(...[...cc.toUpperCase()].map(c=>0x1F1E6 + c.charCodeAt(0) - 65)); }
+  catch(e){ return ''; }
+}
+function flagFor(uri, cc){
+  // реальная страна узла (гео-определение) в приоритете
+  const f = flagEmoji(cc);
+  if(f) return f;
+  const m = uri.match(/(?:^|[.\-_])(ru|de|nl|us|fr|gb|jp|sg|tr|fi|se|pl|ua|ca|kr|hk|it|es|ch|at|in|ae|br|lv|lt|ee|kz|am|ge|ro|cz|bg|md)(?:[.\-_]|\d)/i);
+  const g = m ? m[1].toUpperCase() : null;
+  return g && FLAGS[g] ? FLAGS[g] : '🌐';
+}
+function hostOf(uri){
+  try { return new URL(uri.replace(/^[a-z0-9]+:\/\//,'http://')).hostname.replace(/^www\./,''); }
+  catch(e){ return ''; }
+}
+function ageText(sec){
+  if(sec==null || sec<0) return '—';
+  if(sec<60) return sec+' с';
+  if(sec<3600) return Math.floor(sec/60)+' мин';
+  return Math.floor(sec/3600)+' ч';
+}
+
+// плавный «набегающий» счётчик чисел в статистике
+function countUp(el, value, suffix){
+  if(!el) return;
+  suffix = suffix || '';
+  const to = Math.round(value)||0;
+  const from = Number((el.dataset.v)||0);
+  el.dataset.v = to;
+  if(from === to){ el.textContent = to + suffix; return; }
+  if(el._raf) cancelAnimationFrame(el._raf);
+  const dur = 720, t0 = performance.now();
+  const step = (now)=>{
+    const p = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - p, 3);           // ease-out cubic
+    el.textContent = Math.round(from + (to - from) * e) + suffix;
+    if(p < 1) el._raf = requestAnimationFrame(step);
+    else { el.textContent = to + suffix; el._raf = 0; }
+  };
+  el._raf = requestAnimationFrame(step);
+}
+
+// ---------- прогресс сканирования серверов ----------
+let _scanTimer = null, _scanVal = 0, _scanStart = 0;
+function startScan(){
+  if(_scanTimer) return;
+  _scanStart = Date.now(); _scanVal = 0;
+  const tick = ()=>{
+    const sec = Math.floor((Date.now() - _scanStart) / 1000);
+    // плавно ползём к 95%, но не «завершаемся» раньше реального ответа
+    _scanVal = Math.min(95, _scanVal + (95 - _scanVal) * 0.035 + 0.6);
+    const p = Math.round(_scanVal);
+    const b = $('scanBar'); if(b) b.style.width = p + '%';
+    const pc = $('scanPct'); if(pc) pc.textContent = p + '%';
+    const t = $('scanTime'); if(t) t.textContent = sec + ' с';
+  };
+  tick();
+  _scanTimer = setInterval(tick, 120);
+}
+function stopScan(){ if(_scanTimer){ clearInterval(_scanTimer); _scanTimer = null; } }
+
+async function load(){
+  try{
+    const r = await fetch('/api/state', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({initData})
+    });
+    state = await r.json();
+  }catch(e){ state = {ok:false, error:'network'}; }
+  render();
+  hideSplash();
+}
+
+function render(){
+  const s = state||{};
+  $('brandName').textContent = s.name || 'VPN';
+  const ok = !!s.subUrl && s.count>0;
+  $('dot').className = 'dot' + (s.count>0?' on':' off');
+  $('ring').className = 'ring' + (ok?' on':' off');
+
+  if(s.count>0){
+    $('statusText').textContent = s.count + ' серверов';
+    $('heroState').textContent = 'готово к подключению';
+    $('hint').textContent = 'Нажми «Открыть в Hiddify» — профиль добавится автоматически.';
+    $('connectText').textContent = 'Подключить';
+    $('connectSub').textContent = 'профиль в один тап';
+  } else {
+    $('statusText').textContent = 'сканирую';
+    $('heroState').textContent = 'ищу сервера';
+    $('hint').textContent = 'Ищу рабочие сервера, это займёт ~минуту…';
+    $('connectText').textContent = 'Поиск…';
+    $('connectSub').textContent = 'подожди немного';
+  }
+
+  // статистика
+  const srv = (s.servers||[]);
+  const pings = srv.map(v=>v.latency).filter(v=>typeof v==='number' && v>0);
+  const avg = pings.length ? Math.round(pings.reduce((a,b)=>a+b,0)/pings.length) : null;
+  if(s.count>0) countUp($('statCount'), s.count, '');
+  else $('statCount').textContent = '—';
+  if(avg!=null) countUp($('statPing'), avg, ' мс');
+  else $('statPing').textContent = '—';
+  $('statAge').textContent = ageText(s.age);
+
+  if(s.subUrl){
+    $('subLink').textContent = s.subUrl;
+    $('subNote').innerHTML = 'Нажми «Открыть в Hiddify» — профиль добавится сам. Ссылка продублируется в буфер обмена.';
+  } else {
+    $('subLink').textContent = 'Готовлю…';
+  }
+
+  // фильтры по протоколам
+  const protos = [...new Set(srv.map(v=>(v.proto||'').toUpperCase()).filter(Boolean))];
+  const filters = $('filters');
+  if(protos.length>1){
+    filters.style.display='flex';
+    const total = srv.length;
+    filters.innerHTML = [{k:'ALL',t:'Все · '+total}].concat(protos.map(p=>({k:p,t:p}))).map(o=>
+      `<div class="chip ${filter===o.k?'active':''}" data-k="${o.k}">${o.t}</div>`).join('');
+    filters.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{
+      filter=c.dataset.k; haptic('light'); render();
+    });
+  } else { filters.style.display='none'; filters.innerHTML=''; }
+
+  // список серверов
+  const list = $('list');
+  const loading = !(s.count > 0);
+
+  if(loading){
+    $('scan').style.display = '';
+    list.classList.add('scanning');
+    $('listCnt').textContent = '';
+    list.innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
+    startScan();
+    return;
+  }
+
+  stopScan();
+  $('scan').style.display = 'none';
+  list.classList.remove('scanning');
+
+  let items = srv;
+  if(filter!=='ALL') items = srv.filter(v=>(v.proto||'').toUpperCase()===filter);
+  $('listCnt').textContent = items.length ? items.length+' / '+srv.length : '';
+  list.innerHTML = items.map((v,i)=>{
+    const sp = speedInfo(v.latency); const host = hostOf(v.uri) || '—';
+    const rank = filter==='ALL' ? (i+1) : '';
+    return `<div class="item fade" style="animation-delay:${Math.min(i,10)*22}ms">
+      <div class="rank">${rank}</div>
+      <div class="flag">${flagFor(v.uri, v.cc)}</div>
+      <div class="meta">
+        <div class="name">${host}</div>
+        <div class="region"><span class="proto">${v.proto||''}</span>${sp?`<span>${sp.label}</span>`:'<span>проверка…</span>'}</div>
+      </div>
+      ${sp?`<div class="bar ${sp.cls}"><i style="width:${sp.w}%"></i></div><div class="speed ${sp.cls}">${v.latency} мс</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// Синхронное копирование — работает прямо в обработчике тапа, пока активен
+// «жест пользователя». В webview Telegram асинхронный Clipboard API часто
+// отклоняется, а execCommand успевает только в том же кадре, что и тап.
+function copySync(t){
+  let ok = false;
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=t; ta.setAttribute('readonly','');
+    ta.style.position='fixed'; ta.style.top='-1000px'; ta.style.left='0';
+    ta.style.width='1px'; ta.style.height='1px'; ta.style.padding='0';
+    ta.style.border='none'; ta.style.outline='none'; ta.style.boxShadow='none';
+    ta.style.background='transparent'; ta.style.opacity='0'; ta.style.fontSize='16px';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select(); ta.setSelectionRange(0, t.length);
+    ok = document.execCommand('copy');
+    ta.remove();
+  }catch(e){ ok = false; }
+  return ok;
+}
+
+// Современный Clipboard API — надёжнее на Android-Chrome. Запускаем параллельно,
+// не дожидаясь результата (в webview он может «повиснуть»).
+function copyModern(t){
+  try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(()=>{}); }catch(e){}
+}
+
+// Telegram не даёт открыть hiddify:// напрямую из мини-аппа, поэтому открываем
+// нашу HTTPS-страницу /go — она в браузере редиректит в приложение Hiddify.
+function openHiddify(){
+  if(!state || !state.subUrl){ toast('Подписка ещё не готова, подожди пару секунд'); return; }
+  haptic('medium');
+  playImportSound();  // звук импорта — в жесте тапа, чтобы AudioContext разрешился
+  const sub = state.subUrl;
+
+  // Копируем СИНХРОННО прямо в обработчике тапа: webview Telegram сворачивается
+  // сразу после перехода в Hiddify, и асинхронная запись в буфер не успевает.
+  const copied = copySync(sub);
+  copyModern(sub);
+  toast(copied ? 'Ссылка скопирована в буфер' : 'Hiddify откроется — профиль добавится сам');
+
+  const go = location.origin + '/go?u=' + encodeURIComponent(sub);
+  let left = false;
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) left = true; });
+  window.addEventListener('blur', ()=>{ left = true; });
+  try{
+    if(tg && tg.openLink) tg.openLink(go);
+    else window.location.href = go;
+  }catch(e){ window.location.href = go; }
+
+  setTimeout(()=>{
+    if(!left){
+      toast(copied ? 'Hiddify не открылся — ссылка уже в буфере' : 'Hiddify не открылся — вставь ссылку вручную');
+      $('subLink').scrollIntoView({behavior:'smooth', block:'center'});
+    }
+  }, 2600);
+}
+
+$('connectBtn').onclick = openHiddify;
+$('importBtn').onclick = openHiddify;
+function doCopy(){
+  if(!state || !state.subUrl){ toast('Подписка ещё не готова'); return; }
+  haptic('light');
+  const ok = copySync(state.subUrl);
+  copyModern(state.subUrl);
+  toast(ok ? 'Ссылка скопирована' : 'Не удалось скопировать');
+}
+$('copyBtn').onclick = doCopy;
+$('dockCopy').onclick = doCopy;
+
+// показываем нижнюю панель после загрузки
+setTimeout(()=>$('dock').classList.add('show'), 600);
+
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>
