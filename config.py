@@ -9,10 +9,13 @@ BOT_NAME = (os.getenv("BOT_NAME") or "VPN").strip() or "VPN"
 
 PORT = int(os.getenv("PORT") or "8080")
 
-# Публичный домен для ссылок-подписок. Railway отдаёт его в RAILWAY_PUBLIC_DOMAIN.
+# Публичный домен для ссылок-подписок. На Railway его всегда отдаёт платформа
+# в RAILWAY_PUBLIC_DOMAIN — он приоритетнее ручного PUBLIC_URL, иначе старый
+# адрес туннеля из .env «утекает» в боевую ссылку. Локально (без Railway)
+# используем PUBLIC_URL.
 PUBLIC_DOMAIN = (os.getenv("RAILWAY_PUBLIC_DOMAIN") or "").strip()
 PUBLIC_URL = (os.getenv("PUBLIC_URL") or "").strip()
-if not PUBLIC_URL and PUBLIC_DOMAIN:
+if PUBLIC_DOMAIN:
     PUBLIC_URL = "https://" + PUBLIC_DOMAIN
 PUBLIC_URL = PUBLIC_URL.rstrip("/")
 
