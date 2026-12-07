@@ -39,7 +39,8 @@ MAX_SERVERS = int(os.getenv("MAX_SERVERS") or "10")
 # Реальная проверка узлов через ядро sing-box: сколько кандидатов (после быстрого
 # TCP-префильтра) прогонять через настоящий прокси-запрос. Большое значение нужно
 # потому, что самые «быстрые» по TCP — это часто edge Cloudflare, которые не проксируют.
-VERIFY_N = int(os.getenv("VERIFY_N") or "600")
+# На Railway лучше 150-200: больше — лишний CPU/RAM.
+VERIFY_N = int(os.getenv("VERIFY_N") or "200")
 SINGBOX_PATH = (os.getenv("SINGBOX_PATH") or "").strip()
 
 # Оставлять только зарубежные узлы (сервера, расположенные НЕ в России): 1 = вкл.

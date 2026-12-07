@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import json
+import os
 import re
 import ssl
 import time
@@ -13,8 +14,11 @@ from sources import SOURCES
 import verifier
 
 PROBE_TIMEOUT = 1.2
-PROBE_CONCURRENCY = 900
-VERIFY_CONCURRENCY = 40
+# Параллелизм настраивается через переменные окружения, чтобы подобрать
+# потребление CPU/RAM под тариф хостинга. Дефолты — Railway-friendly:
+# много одновременных sing-box-процессов сильно кушают CPU.
+PROBE_CONCURRENCY = int(os.getenv("PROBE_CONCURRENCY") or "300")
+VERIFY_CONCURRENCY = int(os.getenv("VERIFY_CONCURRENCY") or "8")
 
 # Гео-определение страны узла, чтобы отсеивать сервера, расположенные в России:
 # для обхода российских блокировок нужен зарубежный выход.
