@@ -1,58 +1,59 @@
+"""Конфигурация бота. Все значения читаются из переменных окружения."""
+from __future__ import annotations
+
 import os
+from pathlib import Path
 
-from dotenv import load_dotenv
+try:  # .env нужен только для локального запуска; на Railway переменные задаются в панели
+    from dotenv import load_dotenv
 
-load_dotenv()
+    load_dotenv()
+except ImportError:
+    pass
 
-BOT_TOKEN = (os.getenv("BOT_TOKEN") or "").strip()
-BOT_NAME = (os.getenv("BOT_NAME") or "VPN").strip() or "VPN"
 
-# Запускать ли Telegram-бота (polling/webhook). Если 0 — работает только
-# веб-сервер со ссылками-подписками и Mini App, Telegram не трогаем.
-TELEGRAM_ENABLED = (os.getenv("TELEGRAM_ENABLED") or "1").strip().lower() not in ("0", "false", "no")
+def _get_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return default
 
-PORT = int(os.getenv("PORT") or "8080")
 
-# Публичный домен для ссылок-подписок. На Railway его всегда отдаёт платформа
-# в RAILWAY_PUBLIC_DOMAIN — он приоритетнее ручного PUBLIC_URL, иначе старый
-# адрес туннеля из .env «утекает» в боевую ссылку. Локально (без Railway)
-# используем PUBLIC_URL.
-PUBLIC_DOMAIN = (os.getenv("RAILWAY_PUBLIC_DOMAIN") or "").strip()
-PUBLIC_URL = (os.getenv("PUBLIC_URL") or "").strip()
-if PUBLIC_DOMAIN:
-    PUBLIC_URL = "https://" + PUBLIC_DOMAIN
-PUBLIC_URL = PUBLIC_URL.rstrip("/")
+def _get_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return default
 
-# Секрет для подписи ссылок-подписок (по умолчанию — токен бота).
-SECRET = (os.getenv("SECRET") or "").strip() or BOT_TOKEN
 
-ADMIN_ID = int((os.getenv("ADMIN_ID") or "0").strip() or "0")
+def _get_ids(name: str) -> list[int]:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return []
+    return [int(p) for p in raw.replace(" ", "").split(",") if p.lstrip("-").isdigit()]
 
-# Сколько конфигов показывать в чате и сколько класть в подписку.
-# Оставляем только 10 самых быстрых рабочих — и в чате, и в подписке, и в UI.
-TOP_N = int(os.getenv("TOP_N") or "10")
-SUB_N = int(os.getenv("SUB_N") or "10")
 
-# Отсекаем слабые сервера: максимальная задержка (мс) и лимит количества в выдаче.
-# Жёсткий фильтр: в подписку/UI попадают только самые быстрые.
-# Задержка тут — РЕАЛЬНЫЙ round-trip через прокси (не TCP-хендшейк), поэтому порог
-# заметно выше «пинга» из Hiddify. 0 = без абсолютного порога (только топ по скорости).
-MAX_LATENCY = int(os.getenv("MAX_LATENCY") or "1000")
-MAX_SERVERS = int(os.getenv("MAX_SERVERS") or "10")
+# --- Telegram ---
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+ADMIN_IDS: list[int] = _get_ids("ADMIN_IDS")
 
-# Реальная проверка узлов через ядро sing-box: сколько кандидатов (после быстрого
-# TCP-префильтра) прогонять через настоящий прокси-запрос. Большое значение нужно
-# потому, что самые «быстрые» по TCP — это часто edge Cloudflare, которые не проксируют.
-# На Railway лучше 150-200: больше — лишний CPU/RAM.
-VERIFY_N = int(os.getenv("VERIFY_N") or "200")
-SINGBOX_PATH = (os.getenv("SINGBOX_PATH") or "").strip()
+# --- Хранилище ---
+DB_PATH = os.getenv("DB_PATH", "data/vpn.db").strip()
+Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
 
-# Оставлять только зарубежные узлы (сервера, расположенные НЕ в России): 1 = вкл.
-GEO_FILTER = (os.getenv("GEO_FILTER") or "1").strip().lower() not in ("0", "false", "no")
+# --- Веб-сервер (выдаёт ссылки-подписки) ---
+PORT = _get_int("PORT", 8080)
+# Публичный адрес сервиса. На Railway подставляется автоматически.
+SUB_BASE_URL = (
+    os.getenv("SUB_BASE_URL", "").strip()
+    or (f"https://{os.getenv('RAILWAY_PUBLIC_DOMAIN')}" if os.getenv("RAILWAY_PUBLIC_DOMAIN") else "")
+).rstrip("/")
 
-# TTL кэша рабочих конфигов, секунды.
-REFRESH_TTL = int(os.getenv("REFRESH_TTL") or "1200")
-
-# BOT_TOKEN не обязателен: если Telegram отключён (TELEGRAM_ENABLED=0),
-# бот не запускается, а для подписи ссылок используется SECRET (или BOT_TOKEN,
-# если он задан).
+# --- Обновление и проверка конфигов ---
+REFRESH_MINUTES = _get_int("REFRESH_MINUTES", 30)
+CHECK_CONCURRENCY = _get_int("CHECK_CONCURRENCY", 150)
+CHECK_TIMEOUT = _get_float("CHECK_TIMEOUT", 3.0)
+MAX_CHECK_PER_CYCLE = _get_int("MAX_CHECK_PER_CYCLE", 1500)
+SUB_SIZE = _get_int("SUB_SIZE", 40)
+# Сколько секунд результат проверки считается свежим.
+CONFIG_FRESH_SECONDS = _get_int("CONFIG_FRESH_SECONDS", 3 * 3600)
