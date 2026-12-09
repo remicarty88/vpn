@@ -22,6 +22,7 @@ import keyboards
 import texts
 from checker import check_many
 from db import Database
+from realcheck import real_check
 from parser import parse_line
 from server import start_server
 from sources import fetch_all
@@ -71,6 +72,37 @@ async def refresh_configs(context: ContextTypes.DEFAULT_TYPE) -> None:
 
     await db.upsert_configs([_cfg_row(c) for c in configs])
     results = await check_many(configs, timeout=config.CHECK_TIMEOUT, concurrency=config.CHECK_CONCURRENCY)
+
+    # Этап 2: реальная проверка через xray для лучших кандидатов.
+    # alive=1 получают только серверы, пропустившие реальный трафик.
+    tcp_alive = [r for r in results if r[1]]
+    tcp_alive.sort(key=lambda r: r[2] if r[2] is not None else float("inf"))
+    top = tcp_alive[: config.REAL_CHECK_TOP]
+    if top:
+        real = await real_check(
+            [c for c, _, _ in top],
+            timeout=config.REAL_CHECK_TIMEOUT,
+            concurrency=config.REAL_CHECK_CONCURRENCY,
+        )
+        real_map = {cfg.link: (ok, lat) for cfg, ok, lat in real}
+        real_alive = sum(1 for ok, _ in real_map.values() if ok)
+        log.info("xray-проверка: живых %d из %d", real_alive, len(real))
+        if real_alive == 0:
+            # xray не смог проверить никого — считаем, что он сломан, и
+            # откатываемся на TCP-результаты, чтобы не обнулить базу.
+            log.warning("xray не подтвердил ни одного конфига — использую TCP-результаты")
+        else:
+            new_results = []
+            for cfg, tcp_ok, tcp_lat in results:
+                if not tcp_ok:
+                    new_results.append((cfg, False, None))
+                elif cfg.link in real_map:
+                    ok, lat = real_map[cfg.link]
+                    new_results.append((cfg, ok, lat))
+                else:
+                    # TCP жив, но xray не проверял — не доверяем.
+                    new_results.append((cfg, False, None))
+            results = new_results
 
     now = int(time.time())
     await db.mark_checked([

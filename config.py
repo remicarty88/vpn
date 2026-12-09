@@ -57,3 +57,11 @@ MAX_CHECK_PER_CYCLE = _get_int("MAX_CHECK_PER_CYCLE", 1500)
 SUB_SIZE = _get_int("SUB_SIZE", 40)
 # Сколько секунд результат проверки считается свежим.
 CONFIG_FRESH_SECONDS = _get_int("CONFIG_FRESH_SECONDS", 3 * 3600)
+
+# --- Реальная проверка через xray-core ---
+# Сколько лучших по TCP-пингу конфигов прогонять через xray за цикл.
+REAL_CHECK_TOP = _get_int("REAL_CHECK_TOP", 300)
+REAL_CHECK_TIMEOUT = _get_float("REAL_CHECK_TIMEOUT", 8.0)
+REAL_CHECK_CONCURRENCY = _get_int("REAL_CHECK_CONCURRENCY", 120)
+# Путь к бинарнику xray (если не задан — скачается автоматически в data/)
+XRAY_PATH = os.getenv("XRAY_PATH", "").strip()
